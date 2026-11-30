@@ -23,12 +23,22 @@ Typical usage:
 import json
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import AsyncOpenAI
 from utils import JobInput
 
-client = OpenAI(
+# Async client: the handler runs up to MAX_CONCURRENCY jobs on one event loop,
+# so a blocking client would serialise them.
+client = AsyncOpenAI(
     base_url="http://localhost:3098/v1/",
     api_key="none",
+)
+
+# llama-server request fields that are not OpenAI SDK keyword arguments.
+LLAMA_CPP_EXTRA_PARAMS = (
+    "top_k",
+    "min_p",
+    "repeat_penalty",
+    "chat_template_kwargs",
 )
 
 
@@ -98,7 +108,7 @@ class LlamaCPPEngine:
         openAIEngine = LlamaCPPOpenAIEngine()
 
         # Get model to use (defaults to first model in list of models)
-        model = client.models.list().data[0].id
+        model = (await client.models.list()).data[0].id
 
         # Depending if prompt is a string or a list, we need to handle it
         # differently and send it to the OpenAI API
@@ -224,7 +234,7 @@ class LlamaCPPOpenAIEngine(LlamaCPPEngine):
         """
 
         try:
-            response = client.models.list()
+            response = await client.models.list()
 
             yield {
                 "object": "list",
@@ -270,19 +280,31 @@ class LlamaCPPOpenAIEngine(LlamaCPPEngine):
         """
 
         try:
+            # llama.cpp sampling options the OpenAI SDK rejects as keyword
+            # arguments travel in extra_body instead.
+            extra_body = {
+                key: openai_input.pop(key)
+                for key in LLAMA_CPP_EXTRA_PARAMS
+                if key in openai_input
+            }
+
             # Call openai.chat.completions.create or openai.completions.create
             # based on the route
             if chat:
-                response = client.chat.completions.create(**openai_input)
+                response = await client.chat.completions.create(
+                    **openai_input, extra_body=extra_body or None
+                )
             else:
-                response = client.completions.create(**openai_input)
+                response = await client.completions.create(
+                    **openai_input, extra_body=extra_body or None
+                )
 
             # If streaming is False, we can just return the response
             if not openai_input.get("stream", False):
                 yield response.to_dict()
                 return
 
-            for chunk in response:
+            async for chunk in response:
                 # Return json of the chunk without any line breaks
                 yield "data: " + json.dumps(
                     chunk.to_dict(), separators=(",", ":")
