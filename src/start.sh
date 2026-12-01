@@ -114,6 +114,16 @@ until curl -sf "http://127.0.0.1:${PORT}/health" > /dev/null 2>&1; do
     sleep 1
 done
 
+# Load-balancing endpoint: RunPod proxies HTTP straight to llama-server (set
+# PORT and PORT_HEALTH to 3098 and HEALTH_CHECK_PATH to /health on the
+# endpoint), so there is no handler. Streaming is llama-server's own SSE, and a
+# dropped connection stops the generation.
+if [ "$LLAMA_LOAD_BALANCER" = "true" ]; then
+    echo "start.sh: llama-server is up and running; load-balancer mode, no handler."
+    wait "$LLAMA_SERVER_PID"
+    exit $?
+fi
+
 echo "start.sh: llama-server is up and running, delegating to the handler script."
 
 python -u handler.py $1

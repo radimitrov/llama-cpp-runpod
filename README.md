@@ -76,6 +76,21 @@ Or call any supported OpenAI route directly:
 }
 ```
 
+## Load-balancing endpoint
+
+The queue route posts each streamed chunk separately and cannot stop a generation the client gave up on. For
+real-time streaming, create a **Load Balancer** endpoint from the same image with these extra environment variables:
+
+| Variable | Value |
+|---|---|
+| `LLAMA_LOAD_BALANCER` | `true` (start llama-server only, no handler) |
+| `PORT`, `PORT_HEALTH` | `3098` |
+| `HEALTH_CHECK_PATH` | `/health` |
+
+Then call `https://<ENDPOINT_ID>.api.runpod.ai/v1/chat/completions` with your RunPod API key as the bearer token.
+Streaming is llama-server's own SSE, and closing the connection stops the generation. `MAX_CONCURRENCY` is not
+used; `LLAMA_ARG_N_PARALLEL` sets how many requests one worker serves at once.
+
 ## Model caching
 
 To avoid re-downloading the model on every cold start, use RunPod's [model caching](https://docs.runpod.io/serverless/endpoints/model-caching): set your model repo in the endpoint's *Model* field and fill in the *Cached Model* and *Cached Model GGUF Path* advanced settings. See [docs/cached.md](./docs/cached.md) for a step-by-step guide.
