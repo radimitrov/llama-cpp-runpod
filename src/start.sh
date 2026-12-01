@@ -91,6 +91,12 @@ echo "start.sh: Stopping existing llama-server instances (if any)..."
     echo "start.sh: No llama-server running"
 }
 
+# Load-balancing endpoint: answer the health check from the start (204 while
+# llama-server loads, 200 once it is ready).
+if [ "$LLAMA_LOAD_BALANCER" = "true" ]; then
+    python -u health.py &
+fi
+
 echo "start.sh: Running /app/llama-server $CACHED_LLAMA_ARGS $LLAMA_SERVER_CMD_ARGS --port $PORT"
 
 touch llama.server.log
@@ -114,12 +120,14 @@ until curl -sf "http://127.0.0.1:${PORT}/health" > /dev/null 2>&1; do
     sleep 1
 done
 
-# Load-balancing endpoint: RunPod proxies HTTP straight to llama-server (set
-# PORT and PORT_HEALTH to 3098 and HEALTH_CHECK_PATH to /health on the
-# endpoint), so there is no handler. Streaming is llama-server's own SSE, and a
-# dropped connection stops the generation.
+# Load-balancing endpoint: RunPod proxies HTTP straight to llama-server (PORT
+# 3098; health.py on PORT_HEALTH), so there is no handler. Streaming is
+# llama-server's own SSE, and a dropped connection stops the generation.
 if [ "$LLAMA_LOAD_BALANCER" = "true" ]; then
     echo "start.sh: llama-server is up and running; load-balancer mode, no handler."
+    # A llama-server that refused non-loopback clients would pass every check above.
+    WORKER_IP=$(hostname -i 2>/dev/null | awk '{print $1}')
+    echo "start.sh: /health over ${WORKER_IP}: $(curl -s -o /dev/null -w '%{http_code}' "http://${WORKER_IP}:${PORT}/health")"
     wait "$LLAMA_SERVER_PID"
     exit $?
 fi

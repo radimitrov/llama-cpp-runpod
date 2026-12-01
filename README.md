@@ -84,8 +84,10 @@ real-time streaming, create a **Load Balancer** endpoint from the same image wit
 | Variable | Value |
 |---|---|
 | `LLAMA_LOAD_BALANCER` | `true` (start llama-server only, no handler) |
-| `PORT`, `PORT_HEALTH` | `3098` |
-| `HEALTH_CHECK_PATH` | `/health` |
+| `PORT` | `3098` (llama-server) |
+| `PORT_HEALTH` | `3099` (`health.py`: 204 while the model loads, then 200) |
+
+Expose both ports (`3098/http`, `3099/http`) and leave the health check path at its default.
 
 Then call `https://<ENDPOINT_ID>.api.runpod.ai/v1/chat/completions` with your RunPod API key as the bearer token.
 Streaming is llama-server's own SSE, and closing the connection stops the generation. `MAX_CONCURRENCY` is not
