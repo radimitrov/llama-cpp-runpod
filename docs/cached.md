@@ -16,6 +16,7 @@ RunPod's [model caching](https://docs.runpod.io/serverless/endpoints/model-cachi
 
     - **Cached Model** (`LLAMA_CACHED_MODEL`): the model repo ID, e.g. `unsloth/Qwen3.8-27B-GGUF`
     - **Cached Model GGUF Path** (`LLAMA_CACHED_GGUF_PATH`): the path of the GGUF file inside the repo, e.g. `Qwen3.8-27B-UD-Q4_K_XL.gguf` (include the folder if the file is in one, e.g. `models/model-q4_k_m.gguf`)
+    - **Cached Projector Path** (`LLAMA_CACHED_MMPROJ_PATH`, optional): for image input, the path of the multimodal projector GGUF in the same repo, e.g. `mmproj-BF16.gguf`. The worker passes it to `llama-server` as `--mmproj`.
 
 3. That's it. When Cached Model is set, the worker resolves the cached path at startup and launches `llama-server` with `-m`; the regular Model field of the template (`LLAMA_ARG_HF_REPO`) is ignored, so no download takes place.
 

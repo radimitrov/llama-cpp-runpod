@@ -40,6 +40,16 @@ find_cached_path() {
         fail "Could not resolve cached model path. Check that LLAMA_CACHED_MODEL and LLAMA_CACHED_GGUF_PATH are correct and the model is fully cached."
     fi
     CACHED_LLAMA_ARGS="-m $model_path"
+
+    # A multimodal projector (image input) from the same cached repo.
+    if [ -n "$LLAMA_CACHED_MMPROJ_PATH" ]; then
+        local mmproj_path
+        mmproj_path=$(python ./find_cached.py "$LLAMA_CACHED_MODEL" "$LLAMA_CACHED_MMPROJ_PATH")
+        if [ $? -ne 0 ] || [ ! -f "$mmproj_path" ]; then
+            fail "Could not find the cached projector '$LLAMA_CACHED_MMPROJ_PATH' in $LLAMA_CACHED_MODEL."
+        fi
+        CACHED_LLAMA_ARGS="$CACHED_LLAMA_ARGS --mmproj $mmproj_path"
+    fi
 }
 
 # When RunPod model caching is used, load the model from the cache and ignore
