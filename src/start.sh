@@ -33,19 +33,27 @@ cleanup() {
 
 CACHED_LLAMA_ARGS=""
 
+show_cache() {
+    local hub=/runpod-volume/huggingface-cache/hub
+    echo "start.sh: $hub holds:"
+    ls -la "$hub" 2>&1 | head -n 20
+    ls -laR "$hub/models--${LLAMA_CACHED_MODEL//\//--}" 2>&1 | head -n 40
+}
+
 find_cached_path() {
     local model_path
-    model_path=$(python ./find_cached.py "$LLAMA_CACHED_MODEL" "$LLAMA_CACHED_GGUF_PATH")
-    if [ $? -ne 0 ] || [ -z "$model_path" ]; then
-        fail "Could not resolve cached model path. Check that LLAMA_CACHED_MODEL and LLAMA_CACHED_GGUF_PATH are correct and the model is fully cached."
+    # Inside `if`, so `set -e` does not end the script before fail() can explain why.
+    if ! model_path=$(python ./find_cached.py "$LLAMA_CACHED_MODEL" "$LLAMA_CACHED_GGUF_PATH") || [ ! -f "$model_path" ]; then
+        show_cache
+        fail "Could not find the cached model '$LLAMA_CACHED_GGUF_PATH' in $LLAMA_CACHED_MODEL. Check both names and that the model is fully cached."
     fi
     CACHED_LLAMA_ARGS="-m $model_path"
 
     # A multimodal projector (image input) from the same cached repo.
     if [ -n "$LLAMA_CACHED_MMPROJ_PATH" ]; then
         local mmproj_path
-        mmproj_path=$(python ./find_cached.py "$LLAMA_CACHED_MODEL" "$LLAMA_CACHED_MMPROJ_PATH")
-        if [ $? -ne 0 ] || [ ! -f "$mmproj_path" ]; then
+        if ! mmproj_path=$(python ./find_cached.py "$LLAMA_CACHED_MODEL" "$LLAMA_CACHED_MMPROJ_PATH") || [ ! -f "$mmproj_path" ]; then
+            show_cache
             fail "Could not find the cached projector '$LLAMA_CACHED_MMPROJ_PATH' in $LLAMA_CACHED_MODEL."
         fi
         CACHED_LLAMA_ARGS="$CACHED_LLAMA_ARGS --mmproj $mmproj_path"
